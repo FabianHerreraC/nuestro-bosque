@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuestro Bosque</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --naranja: #F0A04A;
+    --naranja-hondo: #E8761E;
+    --tinta: #1E2A22;
+    --gris: #5F6862;
+    --linea: #E6E6E3;
+    --fondo: #FDFDFD;
+    --sombra: #F4F3F0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #ECEBE7; color: var(--tinta);
+    font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+
+  /* el lienzo mide 1600 × 900 y se escala para llenar la pantalla sin deformarse */
+  .visor { position: fixed; inset: 0; display: grid; place-items: center; }
+  .lienzo { width: 1600px; height: 900px; position: absolute; left: 50%; top: 50%; background: var(--fondo); transform-origin: center;
+    box-shadow: 0 30px 80px -40px rgba(30, 42, 34, .35); overflow: hidden; }
+  :fullscreen .lienzo, .pleno .lienzo { box-shadow: none; }
+
+  .lamina { position: absolute; inset: 0; padding: 80px 104px; opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
+  .lamina.activa { opacity: 1; visibility: visible; transition: opacity .6s ease, visibility 0s; }
+  .lamina .logo { position: absolute; top: 36px; left: 52px; width: 120px; }
+  .lamina .pie { position: absolute; left: 104px; right: 104px; bottom: 40px; display: flex; justify-content: space-between;
+    font-size: 14px; color: var(--gris); letter-spacing: .02em; }
+
+  /* entrada escalonada de los elementos de cada lámina */
+  .lamina [data-e] { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s cubic-bezier(.2, .7, .2, 1); }
+  .lamina.activa [data-e] { opacity: 1; transform: none; }
+  .lamina.activa [data-e="2"] { transition-delay: .12s; } .lamina.activa [data-e="3"] { transition-delay: .24s; }
+  .lamina.activa [data-e="4"] { transition-delay: .36s; } .lamina.activa [data-e="5"] { transition-delay: .48s; }
+  .lamina.activa [data-e="6"] { transition-delay: .6s; }
+
+  .antetitulo { font-size: 17px; font-weight: 500; color: var(--naranja); letter-spacing: .04em; margin: 0 0 18px; }
+  h1, h2 { font-weight: 300; letter-spacing: -.02em; margin: 0; line-height: 1.04; }
+  h1 { font-size: 84px; }
+  h2 { font-size: 64px; }
+  .bajada { font-size: 24px; color: var(--naranja); margin: 14px 0 0; font-weight: 400; }
+  p.texto { font-size: 22px; line-height: 1.55; color: var(--gris); margin: 26px 0 0; max-width: 34ch; }
+  p.texto b { color: var(--tinta); font-weight: 500; }
+
+  /* firma de los programas, abajo a la izquierda */
+  .firma { position: absolute; left: 52px; bottom: 32px; font-size: 13px; color: var(--gris); letter-spacing: .02em; z-index: 3; }
+  .firma b { font-weight: 500; color: var(--tinta); }
+
+  /* portada y cierre: el logo pequeño al centro */
+  .l-logo { display: grid; place-items: center; align-content: center; gap: 26px; text-align: center; }
+  .l-logo img { width: 190px; }
+  .l-logo p { margin: 0; font-size: 18px; color: var(--gris); letter-spacing: .02em; }
+  .l-logo p b { font-weight: 500; color: var(--tinta); }
+
+  /* video: ocupa toda la lámina; un clic lo reproduce o lo pausa */
+  .l-video { padding: 0; background: #0f1a13; cursor: pointer; }
+  .l-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .l-video .play { position: absolute; left: 50%; top: 50%; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%;
+    background: rgba(255, 255, 255, .92); display: grid; place-items: center; box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .5);
+    transition: transform .3s ease, opacity .3s ease; pointer-events: none; }
+  .l-video .play svg { margin-left: 8px; }
+  .l-video:hover .play { transform: scale(1.06); }
+  .l-video .play-txt { position: absolute; left: 0; right: 0; top: calc(50% + 86px); text-align: center; color: #fff; font-size: 18px;
+    letter-spacing: .04em; text-shadow: 0 1px 12px rgba(0, 0, 0, .45); pointer-events: none; transition: opacity .3s ease; }
+  .l-video .firma { color: rgba(255, 255, 255, .85); text-shadow: 0 1px 10px rgba(0, 0, 0, .4); transition: opacity .3s ease; }
+  .l-video .firma b { color: #fff; }
+  .l-video.sonando .play, .l-video.sonando .play-txt, .l-video.sonando .firma { opacity: 0; }
+
+  /* 1 · línea de tiempo */
+  .l-tiempo .cabeza { position: absolute; left: 104px; top: 250px; }
+  .linea-tiempo { position: absolute; left: 104px; right: 104px; top: 530px; }
+  .etapa { position: relative; z-index: 1; }
+  .tramo { position: absolute; left: 60%; width: 20%; top: -3px; height: 11px; border-radius: 6px; background: var(--naranja-hondo); }
+  .cosecha { position: absolute; left: 60%; width: 20%; top: -66px; height: 46px; border: solid var(--naranja-hondo); border-width: 1.5px 1.5px 0;
+    border-radius: 8px 8px 0 0; display: grid; place-items: center; }
+  .cosecha span { font-size: 18px; font-weight: 500; color: var(--naranja-hondo); background: var(--fondo); padding: 0 12px; transform: translateY(-24px); }
+  .linea-tiempo .barra { height: 5px; background: var(--naranja); border-radius: 3px; transform-origin: left; transform: scaleX(0); transition: transform 1.4s cubic-bezier(.6, 0, .2, 1) .2s; }
+  .l-tiempo.activa .barra { transform: scaleX(1); }
+  .etapas { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: -14px; }
+  .etapa .punto { width: 23px; height: 23px; border-radius: 50%; background: var(--naranja); }
+  .etapa .fecha { color: var(--naranja); font-size: 19px; margin: 34px 0 10px; }
+  .etapa h3 { font-size: 30px; font-weight: 400; margin: 0 0 10px; }
+  .etapa p { font-size: 18px; line-height: 1.6; color: var(--gris); margin: 0; max-width: 17ch; }
+
+  /* láminas de imagen + texto */
+  .dos { display: grid; grid-template-columns: 560px 1fr; gap: 64px; align-items: center; height: 100%; padding-top: 30px; }
+  .dos.inv { grid-template-columns: 1fr 520px; }
+  .foto { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .marco { height: 640px; display: grid; place-items: center; }
+
+  .lista { list-style: none; padding: 0; margin: 34px 0 0; display: grid; gap: 14px; }
+  .lista li { display: grid; grid-template-columns: 34px 1fr; align-items: baseline; font-size: 20px; color: var(--tinta); }
+  .lista li span { color: var(--naranja); font-weight: 500; font-size: 15px; letter-spacing: .04em; }
+  .lista li small { display: block; color: var(--gris); font-size: 17px; margin-top: 2px; }
+
+  /* 3 · postales */
+  .cifra { font-size: 92px; font-weight: 300; letter-spacing: -.04em; color: var(--naranja-hondo); line-height: 1; margin: 34px 0 6px; }
+  .cifra-nota { font-size: 22px; color: var(--tinta); max-width: 30ch; line-height: 1.45; margin: 0; }
+  .cuentas { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: 44px; border-top: 1px solid var(--linea); }
+  .cuentas div { padding: 22px 0 0; }
+  .cuentas div + div { padding-left: 30px; border-left: 1px solid var(--linea); }
+  .cuentas b { display: block; font-size: 38px; font-weight: 400; letter-spacing: -.02em; }
+  .cuentas small { display: block; font-size: 16px; color: var(--gris); margin-top: 6px; line-height: 1.5; }
+
+  /* 5 · regalo */
+  .l-regalo .cabeza { position: absolute; left: 104px; top: 205px; width: 540px; }
+  .l-regalo .kit { position: absolute; left: 640px; right: 40px; top: 120px; height: 500px; }
+  .l-regalo .kit img { width: 100%; height: 100%; object-fit: contain; }
+  .l-regalo .piezas { position: absolute; left: 104px; right: 104px; bottom: 96px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; border-top: 1px solid var(--linea); padding-top: 26px; }
+  .l-regalo .piezas h4 { margin: 0 0 6px; font-size: 21px; font-weight: 500; }
+  .l-regalo .piezas p { margin: 0; font-size: 17px; line-height: 1.5; color: var(--gris); }
+  .l-regalo .piezas span { display: block; color: var(--naranja); font-size: 14px; font-weight: 500; letter-spacing: .06em; margin-bottom: 10px; }
+
+  /* 6 · tejido */
+  .l-tejido { padding: 0; }
+  .l-tejido .texto-col { position: absolute; left: 104px; top: 205px; width: 600px; }
+  .l-tejido .texto-col p.texto { max-width: 30ch; }
+  .l-tejido h2 { font-size: 56px; }
+  .l-tejido p.texto { font-size: 20px; margin-top: 20px; }
+  .l-fotos .par { position: absolute; left: 0; right: 0; top: 70px; bottom: 80px; display: flex; justify-content: center; gap: 28px; }
+  .l-fotos figure { margin: 0; height: 100%; display: flex; flex-direction: column; gap: 12px; }
+  .l-fotos figure img { height: calc(100% - 32px); width: auto; display: block; border-radius: 2px; }
+  .l-fotos figcaption { font-size: 15px; color: var(--gris); }
+  .l-tejido .tira { position: absolute; top: 0; bottom: 0; left: 940px; width: 400px;
+    background: url(img/tejido-hilos.png) 0 0 / 100% 100% no-repeat; clip-path: inset(0 0 100% 0); }
+  /* cien hilos, uno tras otro, de arriba hacia abajo en 3 segundos */
+  .l-tejido.activa .tira { animation: tejer 3s steps(100, end) .3s forwards; }
+  @keyframes tejer { to { clip-path: inset(0 0 0 0); } }
+  .l-tejido .logo { z-index: 2; }
+
+  /* 7 · cierre */
+  .l-cierre .cabeza { position: absolute; left: 104px; top: 290px; width: 760px; }
+  .l-cierre h2 { font-size: 66px; }
+  .l-cierre h2 em { font-style: normal; color: var(--naranja-hondo); }
+  .l-cierre .arbol { position: absolute; right: 60px; top: 110px; width: 720px; height: 640px; object-fit: contain; }
+  .l-cierre p.texto { max-width: 30ch; }
+
+  /* controles */
+  .controles { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+    background: rgba(255, 255, 255, .94); padding: 6px; border-radius: 99px; box-shadow: 0 10px 30px -14px rgba(30, 42, 34, .45);
+    transition: opacity .4s ease; z-index: 10; }
+  .controles button { font: 500 13px/1 Inter, Helvetica, Arial, sans-serif; color: var(--tinta); background: transparent; border: 0; border-radius: 99px;
+    height: 34px; min-width: 34px; padding: 0 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+  .controles button:hover { background: var(--sombra); }
+  .controles button:focus-visible { outline: 2px solid var(--naranja); outline-offset: 2px; }
+  .controles .pleno-btn { background: var(--naranja-hondo); color: #fff; padding: 0 16px; }
+  .controles .pleno-btn:hover { background: var(--naranja); }
+  .controles .cuenta { font-size: 13px; color: var(--gris); min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+  .puntos { display: flex; gap: 6px; padding: 0 6px; }
+  .puntos button { width: 8px; min-width: 8px; height: 8px; padding: 0; background: var(--linea); }
+  .puntos button[aria-current="true"] { background: var(--naranja-hondo); width: 22px; }
+  .puntos button:hover { background: var(--naranja); }
+  body.quieto .controles { opacity: 0; pointer-events: none; }
+  svg { display: block; }
+  @media (max-width: 640px) { .puntos { display: none; } }
+</style>
+</head>
+<body>
+<div class="visor" id="visor">
+  <div class="lienzo" id="lienzo">
+
+    <!-- portada con el logo -->
+    <section class="lamina l-logo" aria-label="Portada">
+      <img src="img/50anos.svg" alt="50 años · Universidad El Bosque" data-e="1">
+      <p data-e="2">Programa de <b>Creación Digital</b> y <b>Diseño de Comunicación</b></p>
+    </section>
+
+    <!-- video: se reproduce con un clic -->
+    <section class="lamina l-video" aria-label="Video: 50 años construyendo un bosque">
+      <video id="video" src="video/50-bosque.mp4" poster="video/portada.jpg" preload="metadata" playsinline></video>
+      <div class="play" aria-hidden="true"><svg width="44" height="50" viewBox="0 0 44 50"><path d="M2 3.5v43a2 2 0 0 0 3 1.7l36.5-21.5a2 2 0 0 0 0-3.4L5 1.8A2 2 0 0 0 2 3.5Z" fill="#E8761E"/></svg></div>
+      <p class="play-txt">Clic para ver el video</p>
+      <p class="firma">Programa de <b>Creación Digital</b> · <b>Diseño de Comunicación</b></p>
+    </section>
+
+    <!-- 2 · la plataforma -->
+    <section class="lamina" aria-label="Crea tu árbol">
+      <p class="firma">Programa de <b>Creación Digital</b> · <b>Diseño de Comunicación</b></p>
+      <img class="logo" src="img/50anos.svg" alt="">
+      <div class="dos inv">
+        <div class="marco" data-e="2"><img class="foto" src="img/plataforma.webp" alt="La plataforma Crea tu árbol en computador y celular"></div>
+        <div>
+          <p class="antetitulo" data-e="1">Mayo – Junio 2027 · Crecer</p>
+          <h2 data-e="1">Crea tu árbol</h2>
+          <p class="texto" data-e="3">Cada persona arma su árbol moviendo <b>siete tensiones</b> de la vida universitaria. Ningún árbol sale igual a otro.</p>
+          <ul class="lista" data-e="4">
+            <li><span>01</span><div>Crear<small>Se elige la forma y se guarda con nombre.</small></div></li>
+            <li><span>02</span><div>Bosque<small>Cada árbol entra al bosque y su raíz se enlaza con las vecinas.</small></div></li>
+            <li><span>03</span><div>Tejido<small>Cada árbol se vuelve un hilo de color.</small></div></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 · regalo conmemorativo -->
+    <section class="lamina l-regalo" aria-label="Regalo conmemorativo">
+      <p class="firma">Programa de <b>Creación Digital</b> · <b>Diseño de Comunicación</b></p>
+      <img class="logo" src="img/50anos.svg" alt="">
+      <div class="cabeza">
+        <p class="antetitulo" data-e="1">Regalo conmemorativo · Edición 50 años</p>
+        <h2 data-e="1">Un árbol para guardar</h2>
+        <p class="texto" data-e="2">Aliados y directivos reciben un <b>regalo conmemorativo</b>: el árbol armado en su vitrina y todo lo necesario para seguir haciéndolo crecer.</p>
+      </div>
+      <div class="kit" data-e="2"><img src="img/regalo-conmemorativo.webp" alt="Regalo conmemorativo: placa, vitrina con árbol, caja de piezas, empaque y libro"></div>
+      <div class="piezas">
+        <div data-e="3"><span>01</span><h4>Vitrina</h4><p>El árbol armado, protegido en acrílico sobre su base.</p></div>
+        <div data-e="4"><span>02</span><h4>Cajón de piezas</h4><p>Ramas, frutos y hojas para seguir construyéndolo.</p></div>
+        <div data-e="5"><span>03</span><h4>Placa grabada</h4><p>El sello de los 50 años en metal cobrizo.</p></div>
+        <div data-e="6"><span>04</span><h4>Libro conmemorativo</h4><p>La historia de la U, en un empaque de edición especial.</p></div>
+      </div>
+    </section>
+
+    <!-- 6 · el tejido en gran formato -->
+    <section class="lamina l-tejido" aria-label="El tejido, ADN de la U">
+      <p class="firma">Programa de <b>Creación Digital</b> · <b>Diseño de Comunicación</b></p>
+      <img class="logo" src="img/50anos.svg" alt="">
+      <div class="texto-col">
+        <p class="antetitulo" data-e="1">Impresión de gran formato · Ago – Dic 2027</p>
+        <h2 data-e="1">El tejido es<br>el ADN de la U</h2>
+        <p class="texto" data-e="2">Cada árbol creado en la plataforma se vuelve un hilo: sus piezas, en proporción y color. Juntos forman un tejido que no se repite, porque <b>nadie hizo el mismo árbol.</b></p>
+        <p class="texto" data-e="3">Lo imprimimos en gran formato y lo colgamos en los espacios del campus: la huella de quienes sembraron el bosque.</p>
+      </div>
+      <div class="tira" role="img" aria-label="El tejido real de los primeros cien árboles, tejiéndose hilo a hilo"></div>
+    </section>
+
+    <!-- el tejido en el campus: las dos fotos completas -->
+    <section class="lamina l-fotos" aria-label="El tejido en el campus">
+      <p class="firma">Programa de <b>Creación Digital</b> · <b>Diseño de Comunicación</b></p>
+      <img class="logo" src="img/50anos.svg" alt="">
+      <div class="par">
+        <figure data-e="1"><img src="img/tejido-atrio.webp" alt="Tejido en gran formato colgado en el atrio"><figcaption>Atrio</figcaption></figure>
+        <figure data-e="2"><img src="img/tejido-plazoleta.webp" alt="Tejido en gran formato en la plazoleta, junto al rompetráfico del árbol"><figcaption>Plazoleta y rompetráfico</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- 1 · línea de tiempo -->
+    <section class="lamina l-tiempo" aria-label="Un año para sembrar el Bosque">
+      <p class="firma">Programa de <b>Creación Digital</b> · <b>Diseño de Comunicación</b></p>
+      <img class="logo" src="img/50anos.svg" alt="50 años · Universidad El Bosque">
+      <div class="cabeza">
+        <h1 data-e="1">Un año para sembrar el Bosque</h1>
+        <p class="bajada" data-e="2">Cinco etapas, de los talleres de especies al Bosque vivo en el campus.</p>
+      </div>
+      <div class="linea-tiempo">
+        <div class="barra"></div>
+        <div class="tramo" data-e="6"></div>
+        <div class="cosecha" data-e="6"><span>Cosecha de datos</span></div>
+        <div class="etapas">
+          <div class="etapa" data-e="2"><div class="punto"></div><p class="fecha">Ene 2027</p><h3>Preparar</h3><p>Aprobación y desarrollo de la plataforma.</p></div>
+          <div class="etapa" data-e="3"><div class="punto"></div><p class="fecha">Marzo – Abril 2027</p><h3>Sembrar</h3><p>Talleres de especies y expectativa en redes.</p></div>
+          <div class="etapa" data-e="4"><div class="punto"></div><p class="fecha">Mayo – Junio 2027</p><h3>Crecer</h3><p>Se abre «Crea tu árbol».</p></div>
+          <div class="etapa" data-e="5"><div class="punto"></div><p class="fecha">Julio 2027</p><h3>Celebrar</h3><p>50 años y envío de Pieza a pieza.</p></div>
+          <div class="etapa" data-e="6"><div class="punto"></div><p class="fecha">Ago – Dic 2027</p><h3>Florecer</h3><p>Tejido, auditorio y redes.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- postales: la plata al final -->
+    <section class="lamina" aria-label="Cada postal es una semilla">
+      <p class="firma">Programa de <b>Creación Digital</b> · <b>Diseño de Comunicación</b></p>
+      <img class="logo" src="img/50anos.svg" alt="">
+      <div class="dos inv">
+        <div class="marco" data-e="2"><img class="foto" src="img/postales.webp" alt="Postales con árboles y raíces del bosque"></div>
+        <div>
+          <h2 data-e="1">Cada postal es una semilla</h2>
+          <p class="cifra" data-e="3">$23.933.000</p>
+          <p class="cifra-nota" data-e="3">para becas del Plan Semillas con 1.000 postales a $29.000.</p>
+          <div class="cuentas" data-e="4">
+            <div><b>$29.000.000</b><small>Se recauda<br>1.000 postales · $29.000 c/u</small></div>
+            <div><b>$5.066.525</b><small>Inversión inicial</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7 · cierre -->
+    <section class="lamina l-cierre" aria-label="Sembremos juntos">
+      <p class="firma">Programa de <b>Creación Digital</b> · <b>Diseño de Comunicación</b></p>
+      <img class="logo" src="img/50anos.svg" alt="">
+      <img class="arbol" src="img/arbol-cierre.png" alt="" data-e="2">
+      <div class="cabeza">
+        <h2 data-e="1">Por 50 años hemos escrito historias.<br><em>Sembremos juntos las que vienen.</em></h2>
+        <p class="texto" data-e="3">Invitamos a Rectoría a sembrar el primer árbol de Nuestro Bosque.</p>
+      </div>
+    </section>
+
+    <!-- cierre con el logo -->
+    <section class="lamina l-logo" aria-label="Cierre">
+      <img src="img/50anos.svg" alt="50 años · Universidad El Bosque" data-e="1">
+      <p data-e="2">Programa de <b>Creación Digital</b> y <b>Diseño de Comunicación</b></p>
+    </section>
+
+  </div>
+</div>
+
+<nav class="controles" aria-label="Controles de la presentación">
+  <button id="ant" aria-label="Lámina anterior">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 2 4 7l5 5"/></svg>
+  </button>
+  <div class="puntos" id="puntos"></div>
+  <span class="cuenta" id="cuenta">1 / 10</span>
+  <button id="sig" aria-label="Lámina siguiente">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 2 5 5-5 5"/></svg>
+  </button>
+  <button class="pleno-btn" id="pleno" aria-label="Pantalla completa">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" id="icono-pleno"><path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/></svg>
+    <span id="pleno-txt">Pantalla completa</span>
+  </button>
+</nav>
+
+<script>
+const laminas = [...document.querySelectorAll('.lamina')];
+const lienzo = document.getElementById('lienzo');
+const puntos = document.getElementById('puntos'), cuenta = document.getElementById('cuenta');
+let actual = 0;
+
+laminas.forEach((l, i) => {
+  const b = document.createElement('button');
+  b.setAttribute('aria-label', `Ir a la lámina ${i + 1}: ${l.getAttribute('aria-label')}`);
+  b.addEventListener('click', () => ir(i));
+  puntos.appendChild(b);
+});
+
+function ir(i) {
+  actual = Math.max(0, Math.min(laminas.length - 1, i));
+  laminas.forEach((l, k) => l.classList.toggle('activa', k === actual));
+  if (!laminas[actual].classList.contains('l-video')) video.pause();
+  [...puntos.children].forEach((b, k) => b.setAttribute('aria-current', k === actual));
+  cuenta.textContent = `${actual + 1} / ${laminas.length}`;
+  history.replaceState(null, '', '#' + (actual + 1));
+}
+
+// escala el lienzo de 1600 × 900 al tamaño de la ventana
+function ajustar() {
+  const pleno = !!document.fullscreenElement;
+  const m = pleno ? 0 : 32;
+  const k = Math.min((innerWidth - m * 2) / 1600, (innerHeight - m * 2 - (pleno ? 0 : 40)) / 900);
+  lienzo.style.transform = `translate(-50%, calc(-50% - ${pleno ? 0 : 20}px)) scale(${k})`;
+}
+addEventListener('resize', ajustar);
+
+// pantalla completa
+const plenoBtn = document.getElementById('pleno'), plenoTxt = document.getElementById('pleno-txt'), icono = document.getElementById('icono-pleno');
+function alternarPleno() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement);
+}
+plenoBtn.addEventListener('click', alternarPleno);
+document.addEventListener('fullscreenchange', () => {
+  const p = !!document.fullscreenElement;
+  document.body.classList.toggle('pleno', p);
+  plenoTxt.textContent = p ? 'Salir' : 'Pantalla completa';
+  plenoBtn.setAttribute('aria-label', p ? 'Salir de pantalla completa' : 'Pantalla completa');
+  icono.innerHTML = p ? '<path d="M5 1v4H1M13 5H9V1M9 13V9h4M1 9h4v4"/>' : '<path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/>';
+  ajustar(); despertar();
+});
+
+// teclado: flechas, espacio, inicio/fin; F para pantalla completa
+document.getElementById('ant').addEventListener('click', () => ir(actual - 1));
+document.getElementById('sig').addEventListener('click', () => ir(actual + 1));
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); ir(actual + 1); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); ir(actual - 1); }
+  else if (e.key === 'Home') ir(0);
+  else if (e.key === 'End') ir(laminas.length - 1);
+  else if (e.key === 'f' || e.key === 'F') alternarPleno();
+  despertar();
+});
+
+// clic sobre la lámina avanza (en pantalla completa)
+// el video: clic para reproducir o pausar (ese clic no pasa de lámina)
+const video = document.getElementById('video'), lVideo = video.closest('.lamina');
+lVideo.addEventListener('click', e => { e.stopPropagation(); video.paused ? video.play() : video.pause(); });
+video.addEventListener('play', () => lVideo.classList.add('sonando'));
+video.addEventListener('pause', () => lVideo.classList.remove('sonando'));
+video.addEventListener('ended', () => { lVideo.classList.remove('sonando'); video.currentTime = 0; });
+lienzo.addEventListener('click', e => { if (document.fullscreenElement) ir(actual + (e.clientX < innerWidth / 3 ? -1 : 1)); });
+
+// deslizar en pantallas táctiles
+let x0 = null;
+addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) ir(actual + (dx < 0 ? 1 : -1)); x0 = null; });
+
+// en pantalla completa los controles se esconden si el ratón no se mueve
+let reposo;
+function despertar() {
+  document.body.classList.remove('quieto');
+  clearTimeout(reposo);
+  if (document.fullscreenElement) reposo = setTimeout(() => document.body.classList.add('quieto'), 2200);
+}
+addEventListener('mousemove', despertar);
+
+ajustar();
+ir((parseInt(location.hash.slice(1)) || 1) - 1);
+</script>
+</body>
+</html>
