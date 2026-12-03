@@ -58,19 +58,24 @@
   .l-logo p { margin: 0; font-size: 18px; color: var(--gris); letter-spacing: .02em; }
   .l-logo p b { font-weight: 500; color: var(--tinta); }
 
-  /* video: ocupa toda la lámina; un clic lo reproduce o lo pausa */
-  .l-video { padding: 0; background: #0f1a13; cursor: pointer; }
-  .l-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-  .l-video .play { position: absolute; left: 50%; top: 50%; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%;
-    background: rgba(255, 255, 255, .92); display: grid; place-items: center; box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .5);
+  /* video: va en una capa propia, fuera del lienzo escalado, encima de su lámina.
+     Así no se congela al pasar a pantalla completa. --k es la escala del lienzo. */
+  .l-video { padding: 0; background: #0f1a13; }
+  .capa-video { position: fixed; z-index: 5; overflow: hidden; background: #0f1a13; cursor: pointer; --k: 1;
+    opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
+  .capa-video.visible { opacity: 1; visibility: visible; transition: opacity .6s ease, visibility 0s; }
+  .capa-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .capa-video .play { position: absolute; left: 50%; top: 50%; width: calc(132px * var(--k)); height: calc(132px * var(--k)); transform: translate(-50%, -50%);
+    border-radius: 50%; background: rgba(255, 255, 255, .92); display: grid; place-items: center; box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .5);
     transition: transform .3s ease, opacity .3s ease; pointer-events: none; }
-  .l-video .play svg { margin-left: 8px; }
-  .l-video:hover .play { transform: scale(1.06); }
-  .l-video .play-txt { position: absolute; left: 0; right: 0; top: calc(50% + 86px); text-align: center; color: #fff; font-size: 18px;
-    letter-spacing: .04em; text-shadow: 0 1px 12px rgba(0, 0, 0, .45); pointer-events: none; transition: opacity .3s ease; }
-  .l-video .firma { color: rgba(255, 255, 255, .85); text-shadow: 0 1px 10px rgba(0, 0, 0, .4); transition: opacity .3s ease; }
-  .l-video .firma b { color: #fff; }
-  .l-video.sonando .play, .l-video.sonando .play-txt, .l-video.sonando .firma { opacity: 0; }
+  .capa-video .play svg { width: calc(44px * var(--k)); height: auto; margin-left: calc(8px * var(--k)); }
+  .capa-video:hover .play { transform: translate(-50%, -50%) scale(1.06); }
+  .capa-video .play-txt { position: absolute; left: 0; right: 0; top: calc(50% + 86px * var(--k)); margin: 0; text-align: center; color: #fff;
+    font-size: calc(18px * var(--k)); letter-spacing: .04em; text-shadow: 0 1px 12px rgba(0, 0, 0, .45); pointer-events: none; transition: opacity .3s ease; }
+  .capa-video .firma { left: calc(52px * var(--k)); bottom: calc(32px * var(--k)); font-size: calc(13px * var(--k)); margin: 0;
+    color: rgba(255, 255, 255, .85); text-shadow: 0 1px 10px rgba(0, 0, 0, .4); transition: opacity .3s ease; }
+  .capa-video .firma b { color: #fff; }
+  .capa-video.sonando .play, .capa-video.sonando .play-txt, .capa-video.sonando .firma { opacity: 0; }
 
   /* 1 · línea de tiempo */
   .l-tiempo .cabeza { position: absolute; left: 104px; top: 250px; }
@@ -172,12 +177,7 @@
     </section>
 
     <!-- video: se reproduce con un clic -->
-    <section class="lamina l-video" aria-label="Video: 50 años construyendo un bosque">
-      <video id="video" src="video/50-bosque.mp4" poster="video/portada.jpg" preload="metadata" playsinline></video>
-      <div class="play" aria-hidden="true"><svg width="44" height="50" viewBox="0 0 44 50"><path d="M2 3.5v43a2 2 0 0 0 3 1.7l36.5-21.5a2 2 0 0 0 0-3.4L5 1.8A2 2 0 0 0 2 3.5Z" fill="#E8761E"/></svg></div>
-      <p class="play-txt">Clic para ver el video</p>
-      <p class="firma">Programa de <b>Creación Digital</b> · <b>Diseño de Comunicación</b></p>
-    </section>
+    <section class="lamina l-video" aria-label="Video: 50 años construyendo un bosque"></section>
 
     <!-- 2 · la plataforma -->
     <section class="lamina" aria-label="Crea tu árbol">
@@ -299,6 +299,14 @@
   </div>
 </div>
 
+<!-- el video de la lámina 2 -->
+<div class="capa-video" id="capaVideo" role="button" tabindex="-1" aria-label="Reproducir o pausar el video">
+  <video id="video" src="video/50-bosque.mp4" poster="video/portada.jpg" preload="metadata" playsinline></video>
+  <div class="play" aria-hidden="true"><svg width="44" height="50" viewBox="0 0 44 50"><path d="M2 3.5v43a2 2 0 0 0 3 1.7l36.5-21.5a2 2 0 0 0 0-3.4L5 1.8A2 2 0 0 0 2 3.5Z" fill="#E8761E"/></svg></div>
+  <p class="play-txt">Clic para ver el video</p>
+  <p class="firma">Programa de <b>Creación Digital</b> · <b>Diseño de Comunicación</b></p>
+</div>
+
 <nav class="controles" aria-label="Controles de la presentación">
   <button id="ant" aria-label="Lámina anterior">
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 2 4 7l5 5"/></svg>
@@ -316,6 +324,10 @@
 
 <script>
 const laminas = [...document.querySelectorAll('.lamina')];
+const video = document.getElementById('video'), capa = document.getElementById('capaVideo');
+const enVideo = () => laminas[actual].classList.contains('l-video');
+// pantalla completa con o sin prefijo (Safari)
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
 const lienzo = document.getElementById('lienzo');
 const puntos = document.getElementById('puntos'), cuenta = document.getElementById('cuenta');
 let actual = 0;
@@ -330,7 +342,8 @@ laminas.forEach((l, i) => {
 function ir(i) {
   actual = Math.max(0, Math.min(laminas.length - 1, i));
   laminas.forEach((l, k) => l.classList.toggle('activa', k === actual));
-  if (!laminas[actual].classList.contains('l-video')) video.pause();
+  capa.classList.toggle('visible', enVideo());
+  if (!enVideo()) video.pause();
   [...puntos.children].forEach((b, k) => b.setAttribute('aria-current', k === actual));
   cuenta.textContent = `${actual + 1} / ${laminas.length}`;
   history.replaceState(null, '', '#' + (actual + 1));
@@ -338,34 +351,42 @@ function ir(i) {
 
 // escala el lienzo de 1600 × 900 al tamaño de la ventana
 function ajustar() {
-  const pleno = !!document.fullscreenElement;
+  const pleno = !!fsEl();
   const m = pleno ? 0 : 32;
   const k = Math.min((innerWidth - m * 2) / 1600, (innerHeight - m * 2 - (pleno ? 0 : 40)) / 900);
   lienzo.style.transform = `translate(-50%, calc(-50% - ${pleno ? 0 : 20}px)) scale(${k})`;
+  // la capa del video se ajusta exactamente encima de la lámina
+  const r = lienzo.getBoundingClientRect();
+  Object.assign(capa.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  capa.style.setProperty('--k', k);
 }
 addEventListener('resize', ajustar);
 
 // pantalla completa
 const plenoBtn = document.getElementById('pleno'), plenoTxt = document.getElementById('pleno-txt'), icono = document.getElementById('icono-pleno');
 function alternarPleno() {
-  if (document.fullscreenElement) document.exitFullscreen();
+  if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
   else (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement);
 }
 plenoBtn.addEventListener('click', alternarPleno);
-document.addEventListener('fullscreenchange', () => {
-  const p = !!document.fullscreenElement;
+function alCambiarPleno() {
+  const p = !!fsEl();
   document.body.classList.toggle('pleno', p);
   plenoTxt.textContent = p ? 'Salir' : 'Pantalla completa';
   plenoBtn.setAttribute('aria-label', p ? 'Salir de pantalla completa' : 'Pantalla completa');
   icono.innerHTML = p ? '<path d="M5 1v4H1M13 5H9V1M9 13V9h4M1 9h4v4"/>' : '<path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/>';
   ajustar(); despertar();
-});
+}
+document.addEventListener('fullscreenchange', alCambiarPleno);
+document.addEventListener('webkitfullscreenchange', alCambiarPleno);
 
 // teclado: flechas, espacio, inicio/fin; F para pantalla completa
 document.getElementById('ant').addEventListener('click', () => ir(actual - 1));
 document.getElementById('sig').addEventListener('click', () => ir(actual + 1));
 addEventListener('keydown', e => {
-  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); ir(actual + 1); }
+  // en la lámina del video, la barra espaciadora (o K) reproduce y pausa
+  if (enVideo() && (e.key === ' ' || e.key === 'k' || e.key === 'K')) { e.preventDefault(); alternarVideo(); }
+  else if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); ir(actual + 1); }
   else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); ir(actual - 1); }
   else if (e.key === 'Home') ir(0);
   else if (e.key === 'End') ir(laminas.length - 1);
@@ -375,12 +396,12 @@ addEventListener('keydown', e => {
 
 // clic sobre la lámina avanza (en pantalla completa)
 // el video: clic para reproducir o pausar (ese clic no pasa de lámina)
-const video = document.getElementById('video'), lVideo = video.closest('.lamina');
-lVideo.addEventListener('click', e => { e.stopPropagation(); video.paused ? video.play() : video.pause(); });
-video.addEventListener('play', () => lVideo.classList.add('sonando'));
-video.addEventListener('pause', () => lVideo.classList.remove('sonando'));
-video.addEventListener('ended', () => { lVideo.classList.remove('sonando'); video.currentTime = 0; });
-lienzo.addEventListener('click', e => { if (document.fullscreenElement) ir(actual + (e.clientX < innerWidth / 3 ? -1 : 1)); });
+function alternarVideo() { if (video.paused) video.play().catch(() => {}); else video.pause(); }
+capa.addEventListener('click', e => { e.stopPropagation(); alternarVideo(); despertar(); });
+video.addEventListener('play', () => capa.classList.add('sonando'));
+video.addEventListener('pause', () => capa.classList.remove('sonando'));
+video.addEventListener('ended', () => { capa.classList.remove('sonando'); video.currentTime = 0; });
+lienzo.addEventListener('click', e => { if (fsEl()) ir(actual + (e.clientX < innerWidth / 3 ? -1 : 1)); });
 
 // deslizar en pantallas táctiles
 let x0 = null;
@@ -392,7 +413,7 @@ let reposo;
 function despertar() {
   document.body.classList.remove('quieto');
   clearTimeout(reposo);
-  if (document.fullscreenElement) reposo = setTimeout(() => document.body.classList.add('quieto'), 2200);
+  if (fsEl()) reposo = setTimeout(() => document.body.classList.add('quieto'), 2200);
 }
 addEventListener('mousemove', despertar);
 
